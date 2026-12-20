@@ -131,6 +131,8 @@ def betting_backtest(test, probs, book="fanduel", min_edge=0.03):
     """Model vs closing odds on the test season, and flat-stake results of betting
     every side with at least `min_edge` expected value."""
     odds = fetch_closing_odds(test)
+    if odds.empty:
+        return {}
     for col in ("home_team", "away_team"):
         odds[col] = odds[col].replace({"Los Angeles Clippers": "LA Clippers", "L.A. Clippers": "LA Clippers",
                                        "L.A. Lakers": "Los Angeles Lakers"})

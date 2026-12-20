@@ -114,6 +114,61 @@ def us_game_day(start_utc):
         return datetime.now(pytz.timezone('America/New_York')).date()
 
 
+def get_espn_games(hours_ahead=20):
+    """Upcoming games and DraftKings moneylines from ESPN's public scoreboard.
+
+    Used when sportsbookreview returns no games."""
+    import pytz
+    import requests
+    uk_tz = pytz.timezone('Europe/London')
+    now_uk = datetime.now(uk_tz)
+    cutoff = now_uk + timedelta(hours=hours_ahead)
+    eastern_today = datetime.now(pytz.timezone('America/New_York')).date()
+    games = []
+    for offset in range((hours_ahead // 24) + 2):
+        day = eastern_today + timedelta(days=offset)
+        resp = requests.get('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard',
+                            params={'dates': day.strftime('%Y%m%d')}, headers={'User-Agent': 'Mozilla/5.0'}, timeout=30)
+        resp.raise_for_status()
+        for event in resp.json().get('events', []):
+            if event['status']['type'].get('state') != 'pre':
+                continue  # already started or finished
+            start = datetime.fromisoformat(event['date'].replace('Z', '+00:00')).astimezone(uk_tz)
+            if not (now_uk <= start <= cutoff):
+                continue
+            comp = event['competitions'][0]
+            teams = {c['homeAway']: c['team']['displayName'] for c in comp['competitors']}
+            home_odds = away_odds = total = None
+            source = None
+            odds = (comp.get('odds') or [{}])[0]
+            moneyline = odds.get('moneyline') or {}
+            for side in ('home', 'away'):
+                line = moneyline.get(side) or {}
+                price = (line.get('close') or {}).get('odds') or (line.get('open') or {}).get('odds')
+                try:
+                    price = float(str(price).replace('EVEN', '+100'))
+                except (TypeError, ValueError):
+                    price = None
+                if side == 'home':
+                    home_odds = price
+                else:
+                    away_odds = price
+            if home_odds and away_odds:
+                source = f"ESPN ({odds.get('provider', {}).get('name', 'bookmaker')})"
+            games.append({
+                'home_team': teams.get('home'),
+                'away_team': teams.get('away'),
+                'game_time': event['date'],
+                'game_day': us_game_day(event['date']),
+                'home_odds': home_odds,
+                'away_odds': away_odds,
+                'odds_source': source,
+                'spread': None,
+                'total': odds.get('overUnder'),
+            })
+    return games
+
+
 def get_todays_games(sportsbook='fanduel', week_mode=False):
     """Get NBA games for the next 20 hours (UK timezone) or next 7 days with odds from multiple sources"""
     time_range = "next 7 days" if week_mode else "next 20 hours"
@@ -150,7 +205,16 @@ def get_todays_games(sportsbook='fanduel', week_mode=False):
     except Exception as e:
         print(f"[WARNING] SBR provider failed: {e}")
     
-    # Try Method 2: PlayerStatsProvider (NBA Stats API)
+    # Try Method 2: ESPN scoreboard (schedule + DraftKings moneylines)
+    try:
+        espn_games = get_espn_games(hours_ahead=hours_ahead)
+        if espn_games:
+            print(f"[OK] sportsbookreview had no games; found {len(espn_games)} games from ESPN ({time_range}, UK timezone)")
+            return espn_games
+    except Exception as e:
+        print(f"[WARNING] ESPN scoreboard failed: {e}")
+    
+    # Try Method 3: PlayerStatsProvider (NBA Stats API)
     try:
         from PlayerStatsProvider import PlayerStatsProvider
         
