@@ -105,7 +105,7 @@ def fetch_closing_odds(games):
     from concurrent.futures import ThreadPoolExecutor
     from sbrscrape import Scoreboard
 
-    if os.path.exists(ODDS_CSV):
+    if os.path.exists(ODDS_CSV) and os.path.getsize(ODDS_CSV) > 0:
         return pd.read_csv(ODDS_CSV)
     days = sorted(games["date"].dt.strftime("%Y-%m-%d").unique())
 
@@ -123,7 +123,8 @@ def fetch_closing_odds(games):
     with ThreadPoolExecutor(6) as pool:
         rows = [r for day_rows in pool.map(fetch, days) for r in day_rows]
     odds = pd.DataFrame(rows)
-    odds.to_csv(ODDS_CSV, index=False)
+    if not odds.empty:  # don't cache a failed download
+        odds.to_csv(ODDS_CSV, index=False)
     return odds
 
 
