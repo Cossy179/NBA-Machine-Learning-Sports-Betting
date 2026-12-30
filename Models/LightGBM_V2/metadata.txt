@@ -1,8 +1,8 @@
 {
-  "trained_at": "2026-12-27T12:50:05",
-  "games": 18087,
+  "trained_at": "2026-12-30T21:01:39",
+  "games": 18112,
   "first_game": "2012-11-02",
-  "last_game": "2026-12-26",
+  "last_game": "2026-12-29",
   "features": [
     "home_elo_overall",
     "away_elo_overall",
@@ -264,10 +264,10 @@
       "brier": 0.2474
     },
     "current_season_so_far": {
-      "games": 450,
-      "accuracy": 0.6356,
-      "log_loss": 0.6371,
-      "brier": 0.2234
+      "games": 475,
+      "accuracy": 0.6463,
+      "log_loss": 0.6296,
+      "brier": 0.22
     },
     "betting_2025_26": {
       "games_with_odds": 1291,
